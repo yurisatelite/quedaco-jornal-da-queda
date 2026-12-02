@@ -39,7 +39,8 @@
     "styles/quedaco-ui.css",
     "styles/newspaper.css",
     "styles/quedaco-family.css",
-    "styles/quedaco-palette.css"
+    "styles/quedaco-palette.css",
+    "styles/quedaco-languages.css"
   ],
   "languages": [
     {
