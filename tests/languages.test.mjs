@@ -172,3 +172,60 @@ test('trocar de personagem ou de idiomas do personagem atualiza as janelas',()=>
   assert.equal(changesReader({documentName:'Actor',id:'a1'},{flags:{quedaco:{languageSkills:{}}}},gameRef),true);
   assert.equal(changesReader({documentName:'Actor',id:'a9'},{system:{languages:[]}},gameRef),false);
 });
+
+async function novoApp(usuario,atores=[]){
+  globalThis.foundry={applications:{api:{ApplicationV2:class{}}}};
+  globalThis.CONFIG=CONFIG;globalThis.game={...game,user:usuario,actors:atores,users:[]};
+  const {NewspaperApp}=await import('../src/app.mjs');return new NewspaperApp();
+}
+
+test('janela do jornal: jogador que não entende vê aviso e escrita; quem entende vê o texto e a tradução do trecho',async()=>{
+  const sem=await novoApp({isGM:false,character:actor('Agripino',[])});
+  const page=sem.renderPage(edicao({pageCount:1,features:[]}),1);
+  assert.match(page,/Escrito em Dracônico — Agripino não entende/);assert.match(page,/qd-lang-notice/);
+  for(const word of ['ponte','sobreviveu','Resumo','Evitem','Corram','Aviso aos'])assert.ok(!page.includes(word),word);
+  assert.match(page,/Thur Thur/);assert.match(page,/capa\.png/);
+  const entende=await novoApp({isGM:false,character:actor('Ana',['draconic','elvish'])});
+  const lida=entende.renderPage(edicao({pageCount:1}),1);
+  assert.match(lida,/A ponte caiu/);assert.match(lida,/qd-lang-translation">Corram</);assert.match(lida,/Escrito em Dracônico\./);
+});
+
+test('janela do jornal: Mestre vê tudo e "Ler como" mostra o que o personagem escolhido veria',async()=>{
+  const ana=actor('Ana',['draconic']),bia=actor('Bia',[]);
+  const mestre=await novoApp({isGM:true,character:null},[ana,bia]);
+  assert.match(mestre.renderPage(edicao(),1),/A ponte caiu/);
+  mestre.mode='edit';mestre.previewPlayers=true;
+  mestre.readAsId='ana';assert.match(mestre.renderPage(edicao(),1),/A ponte caiu/);
+  mestre.readAsId='bia';const sem=mestre.renderPage(edicao(),1);assert.match(sem,/Bia não entende/);assert.doesNotMatch(sem,/A ponte caiu/);
+  mestre.readAsId='';assert.match(mestre.renderPage(edicao(),1),/Você não entende/);
+});
+
+test('janela do jornal: HTML dos trechos e dos nomes é escapado',async()=>{
+  const mestre=await novoApp({isGM:true});
+  const page=mestre.renderPage(normalizeEdition({id:'h',language:'common',headline:'<img src=x onerror=alert(1)>',summary:'[lang=elvish]<script>alert(1)</script>[/lang]',blocks:[{id:'b',title:'<b>t</b>',body:'a [lang=draconic]<i>x</i>[/lang]'}]}),1);
+  assert.doesNotMatch(page,/<img src=x|<script>|<i>x<|<b>t/);assert.match(page,/&lt;script&gt;/);
+});
+
+test('cartão de venda mostra "Em Dracônico" e esconde o texto de quem não entende',async()=>{
+  const {registerPurchaseSocket}=await import('../src/socket.mjs'),{refreshPublicEditions}=await import('../src/store.mjs');
+  let listener,prompt;
+  globalThis.ui={notifications:{error:message=>assert.fail(message),warn:()=>{}}};
+  globalThis.foundry={applications:{api:{DialogV2:{prompt:async options=>{prompt=options;return null;}}}}};
+  const gameRef={...game,user:{id:'p1',isGM:false,character:actor('Agripino',[])},actors:[{id:'hero',name:'Heroína',type:'character',isOwner:true}],socket:{on:(_c,callback)=>{listener=callback;}}};
+  registerPurchaseSocket(gameRef);
+  const venda=extra=>({id:'v',kind:'newspaper',delivery:'purchase',visibility:{mode:'players'},status:'available',availability:5,price:1,vendor:'Nália',headline:'Manchete secreta',summary:'Resumo secreto',...extra});
+  refreshPublicEditions({editions:[venda({language:'draconic'})]},gameRef);await listener({type:'offer',editionId:'v'});
+  assert.match(prompt.content,/Em (Draconic|Dracônico)/);assert.doesNotMatch(prompt.content,/secret/);assert.match(prompt.ok.label,/Comprar exemplar/);
+  refreshPublicEditions({editions:[venda({id:'w'})]},gameRef);await listener({type:'offer',editionId:'w'});
+  assert.doesNotMatch(prompt.content,/qd-sale-language/);assert.match(prompt.content,/Manchete secreta/);
+});
+
+test('editor: Redação tem o idioma da publicação e o botão de marcar; a prévia do jogador tem "Ler como"',async()=>{
+  const ana=actor('Ana',['draconic']),mestre=await novoApp({isGM:true},[ana,{...actor('Mercador',[]),hasPlayerOwner:false}]);
+  const issue=edicao({language:'elvish'});mestre.draft=issue;mestre.selected=()=>null;
+  mestre.mode='edit';mestre.wizardStep=3;const redacao=mestre.renderEditor();
+  assert.match(redacao,/Idioma da publicação/);assert.match(redacao,/<option value="elvish" selected>Élfico/);assert.match(redacao,/data-action="lang-wrap"/);assert.match(redacao,/name="langChoice"/);
+  mestre.wizardStep=4;mestre.previewPlayers=false;assert.doesNotMatch(mestre.renderEditor(),/Ler como/);
+  mestre.previewPlayers=true;const previa=mestre.renderEditor();
+  assert.match(previa,/Ler como/);assert.match(previa,/value="ana"/);assert.doesNotMatch(previa,/Mercador/);assert.match(previa,/não entende/);
+});

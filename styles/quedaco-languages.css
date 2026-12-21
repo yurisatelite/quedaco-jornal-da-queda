@@ -1,0 +1,15 @@
+/* Idiomas: escrita + tradução em linha dupla, aviso de idioma e controles do editor. */
+.qd-lang{display:inline-flex;flex-direction:column;gap:2px;max-width:100%;margin:2px 0;padding:2px 8px 4px;border-left:3px solid var(--qd-lang-accent,#b08a4a);border-radius:2px;background:rgb(176 138 74 / 12%);vertical-align:top}
+.qd-lang.is-unknown{--qd-lang-accent:#7a7f88;background:rgb(122 127 136 / 14%)}
+.qd-lang-name{font-size:.68em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.65}
+.qd-lang-script{font-family:"Segoe UI Historic","Segoe UI Symbol","Noto Sans Runic","Noto Sans Symbols","Noto Sans Ethiopic","Noto Sans Georgian","Noto Sans Armenian","Noto Sans Cherokee","Noto Sans Thaana","Noto Sans Malayalam","Noto Sans Tifinagh","Noto Sans Ogham","Noto Sans Canadian Aboriginal",sans-serif;font-size:1.05em;letter-spacing:.06em;line-height:1.5;overflow-wrap:anywhere;user-select:none}
+.qd-lang-translation{display:block;margin-top:2px;padding-top:2px;border-top:1px dotted var(--qd-lang-accent,#b08a4a);font-style:italic;line-height:1.4}
+.qd-lang-notice{display:flex;align-items:center;gap:8px;margin:8px 0;padding:6px 10px;border-left:3px solid var(--qd-lang-accent,#b08a4a);background:rgb(176 138 74 / 14%);font-size:.9em}
+.qd-lang-notice.is-unknown{--qd-lang-accent:#7a7f88;background:rgb(122 127 136 / 16%)}
+.qd-language-tag,.qd-sale-language{font-style:italic}
+.qd-sale-language{margin:0 0 6px;opacity:.85}
+.qd-lang-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:8px 12px;margin:8px 0;padding:8px 12px;border:1px solid var(--qd-line,#46505e);border-radius:8px}
+.qd-lang-toolbar label,.qd-read-as{display:flex;flex-direction:column;gap:2px}
+.qd-lang-toolbar small{flex:1 1 100%;opacity:.75}
+.qd-read-as{margin:8px 0;max-width:320px}
+@media(forced-colors:active){.qd-lang,.qd-lang-notice{border-left-color:CanvasText}}
