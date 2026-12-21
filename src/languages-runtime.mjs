@@ -3,7 +3,7 @@
 import {MODULE_ID} from './model.mjs';
 import {localizeJournalHTML,makeReader,sanitizeLanguageId} from './languages.mjs';
 
-export const currentReader=()=>makeReader(globalThis.game?.user,{gameRef:globalThis.game,configRef:globalThis.CONFIG});
+export const currentReader=(gameRef=globalThis.game)=>makeReader(gameRef?.user,{gameRef,configRef:globalThis.CONFIG});
 /** Leitor de um personagem escolhido ("Ler como"). Sem personagem: só Comum. */
 export const actorReader=actor=>makeReader({isGM:false,character:actor??null},{gameRef:globalThis.game,configRef:globalThis.CONFIG});
 
