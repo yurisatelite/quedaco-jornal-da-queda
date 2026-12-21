@@ -1,0 +1,138 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {COMMON,parseSegments,usedLanguages,stripLanguageMarkup,wrapSelection,knownLanguages,understands,languageLabel,languageRegistry,playerCharacters,makeReader,scrambleText,scrambleHTMLText,renderLanguageText,renderLanguageHTML,scramblePublication,readerView,languageNoticeHTML,languageTag,sanitizeLanguageId} from '../src/languages.mjs';
+import {normalizeEdition,publicEdition} from '../src/model.mjs';
+
+const actor=(name,languages,skills,extra={})=>({id:name.toLowerCase(),name,type:'character',hasPlayerOwner:true,system:{languages},flags:skills?{quedaco:{languageSkills:skills}}:{},...extra});
+const CONFIG={SKYFALL:{languages:{common:{id:'common',label:'Comum'},draconic:{id:'draconic',label:'Dracônico'},elvish:{id:'elvish',label:'Élfico'},vampy:{id:'vampy',label:'SKYFALL.Languages.vampy'}}}};
+const game={i18n:{localize:key=>key}};
+const text='A guarda disse [lang=draconic]Fuja da vila[/lang] e partiu.';
+
+test('marcação vira segmentos, idiomas usados e texto limpo',()=>{
+  assert.deepEqual(parseSegments(text).map(s=>s.type),['text','lang','text']);
+  assert.deepEqual(usedLanguages(text),['draconic']);
+  assert.equal(stripLanguageMarkup(text),'A guarda disse Fuja da vila e partiu.');
+});
+
+test('entende só o personagem ativo, não os outros atores do usuário',()=>{
+  const ativo=actor('Agripino',['draconic']),outro=actor('Outro',['elvish']);
+  const user={isGM:false,character:ativo,ownedActors:[ativo,outro]};
+  assert.deepEqual([...knownLanguages(user)].sort(),['common','draconic']);
+  assert.equal(understands(knownLanguages(user),'elvish'),false);
+});
+
+test('marca Interpretar false tira o idioma; ausente ou true mantém',()=>{
+  const ficha=actor('Agripino',['draconic','elvish','vampy'],{draconic:{interpretar:false},elvish:{interpretar:true}});
+  assert.deepEqual([...knownLanguages({isGM:false,character:ficha})].sort(),['common','elvish','vampy']);
+});
+
+test('Mestre entende tudo (null) e quem não tem personagem só entende Comum',()=>{
+  assert.equal(knownLanguages({isGM:true}),null);
+  assert.equal(understands(null,'draconic'),true);
+  assert.deepEqual([...knownLanguages({isGM:false,character:null})],[COMMON]);
+  assert.deepEqual([...knownLanguages(undefined)],[COMMON]);
+  assert.equal(understands(new Set(),'common'),true);
+});
+
+test('rótulos: id de Comum, rótulo do sistema, chave sem tradução cai no id',()=>{
+  assert.equal(languageLabel('common',game,CONFIG),'Comum');
+  assert.equal(languageLabel('draconic',game,CONFIG),'Dracônico');
+  assert.equal(languageLabel('vampy',game,CONFIG),'Vampy');
+  assert.equal(languageLabel('abyssal',game,CONFIG),'Abyssal');
+  const traduzido={i18n:{localize:key=>key==='SKYFALL.Languages.vampy'?'Vampírico':key}};
+  assert.equal(languageLabel('vampy',traduzido,CONFIG),'Vampírico');
+  assert.deepEqual(languageRegistry(game,CONFIG).map(item=>item.id),['draconic','elvish','vampy']);
+});
+
+test('Ler como: lista só personagens de jogadores',()=>{
+  const gameRef={actors:[actor('Bruna',[]),actor('Ana',[]),{...actor('Mercador',[]),hasPlayerOwner:false}],users:[]};
+  assert.deepEqual(playerCharacters(gameRef).map(item=>item.name),['Ana','Bruna']);
+  const leitor=makeReader({isGM:false,character:actor('Ana',['draconic'])},{gameRef:game,configRef:CONFIG});
+  assert.equal(leitor.name,'Ana');assert.equal(leitor.label('draconic'),'Dracônico');assert.ok(understands(leitor.known,'draconic'));
+});
+
+test('embaralhamento é determinístico, preserva pontuação e não vaza palavras',()=>{
+  const original='Fuja da vila, agora! 12 caravanas';
+  const a=scrambleText(original,'draconic'),b=scrambleText(original,'draconic');
+  assert.equal(a,b);assert.notEqual(a,scrambleText(original,'elvish'));
+  assert.match(a,/^\S{4} \S{2} \S{4}, \S{5}! \S{2} \S{9}$/u);
+  assert.doesNotMatch(a,/[A-Za-z0-9]/);
+  for(const word of original.split(/\W+/))assert.ok(!a.includes(word));
+});
+
+test('texto em HTML é embaralhado sem tocar em marcas e entidades',()=>{
+  const out=scrambleHTMLText('Fuja<br>da &amp; vila','draconic');
+  assert.match(out,/<br>/);assert.match(out,/&amp;/);assert.doesNotMatch(out.replace(/<br>|&amp;/g,''),/[A-Za-z]/);
+});
+
+test('trecho inline: quem não entende vê só a escrita; quem entende vê a tradução',()=>{
+  const sem=renderLanguageText(text,{known:new Set([COMMON])});
+  assert.match(sem,/qd-lang-script/);assert.match(sem,/is-unknown/);assert.doesNotMatch(sem,/qd-lang-translation|Fuja da vila/);
+  const com=renderLanguageText(text,{known:new Set([COMMON,'draconic']),label:id=>id==='draconic'?'Dracônico':id});
+  assert.match(com,/qd-lang-script/);assert.match(com,/qd-lang-translation">Fuja da vila</);assert.match(com,/Dracônico/);
+  assert.match(renderLanguageText(text,{known:null}),/qd-lang-translation/);
+  assert.match(renderLanguageText(text,{known:new Set([COMMON])}),/A guarda disse /);
+});
+
+test('HTML gerado escapa texto e quebras de linha ficam dentro do trecho',()=>{
+  const html=renderLanguageText('[lang=draconic]<b>x</b>\ny[/lang] <i>z</i>',{known:null});
+  assert.doesNotMatch(html,/<b>x|<i>z/);assert.match(html,/&lt;b&gt;x&lt;\/b&gt;<br>y/);
+  const nome=renderLanguageText('x',{known:null,label:id=>id});assert.equal(nome,'x');
+  const rotulo=renderLanguageText('[lang=draconic]a[/lang]',{known:null,label:()=>'<script>'});assert.doesNotMatch(rotulo,/<script>/);
+});
+
+test('trecho inline em HTML de Journal preserva marcas e esconde a tradução de quem não entende',()=>{
+  const html='Olá [lang=draconic]Fuja<br>agora &amp; já[/lang] fim';
+  const sem=renderLanguageHTML(html,{known:new Set([COMMON])});
+  assert.doesNotMatch(sem,/Fuja|agora/);assert.match(sem,/qd-lang-script/);assert.match(sem,/&amp;/);
+  const com=renderLanguageHTML(html,{known:new Set([COMMON,'draconic'])});
+  assert.match(com,/qd-lang-translation">Fuja<br>agora &amp; já</);
+});
+
+test('botão do editor envolve a seleção e ignora Comum e ids inválidos',()=>{
+  assert.deepEqual(wrapSelection('um dois tres',3,7,'draconic'),{value:'um [lang=draconic]dois[/lang] tres',start:18,end:22});
+  assert.equal(wrapSelection('abc',0,1,'common').value,'abc');
+  assert.equal(wrapSelection('abc',0,1,'x]y').value,'abc');
+});
+
+const edicao=(extra={})=>normalizeEdition({id:'x',title:'Edição secreta',language:'draconic',headline:'A ponte caiu',subtitle:'Ninguém sobreviveu',summary:'Resumo da queda',image:'modules/x/capa.png',region:'Thur Thur',place:'Alberich',date:'Ciclo seco',price:10,blocks:[{id:'b',page:1,section:'local',title:'Aviso aos viajantes',body:'Evitem a estrada. [lang=elvish]Corram[/lang]',secretTruth:'segredo'}],...extra});
+
+test('publicação inteira embaralhada preserva imagem, região, data e preço',()=>{
+  const view=readerView(edicao(),makeReader({isGM:false,character:actor('Agripino',[])},{gameRef:game,configRef:CONFIG}));
+  assert.equal(view.scrambled,true);
+  const json=JSON.stringify(view.issue);
+  for(const word of ['ponte','sobreviveu','Resumo','Evitem','Corram','Aviso','secreta','lang='])assert.ok(!json.includes(word),word);
+  assert.equal(view.issue.image,'modules/x/capa.png');assert.equal(view.issue.region,'Thur Thur');assert.equal(view.issue.place,'Alberich');assert.equal(view.issue.date,'Ciclo seco');assert.equal(view.issue.price,10);
+  assert.equal(view.issue.blocks[0].section,'local');
+  assert.match(view.notice,/Escrito em Dracônico — Agripino não entende/);
+  assert.match(languageNoticeHTML(view),/qd-lang-notice/);
+});
+
+test('quem entende, Mestre e publicação em Comum veem o texto verdadeiro',()=>{
+  const issue=edicao(),leitor=makeReader({isGM:false,character:actor('Ana',['draconic'])},{gameRef:game,configRef:CONFIG});
+  assert.equal(readerView(issue,leitor).issue,issue);assert.equal(readerView(issue,leitor).scrambled,false);
+  assert.equal(readerView(issue,makeReader({isGM:true},{gameRef:game,configRef:CONFIG})).issue.headline,'A ponte caiu');
+  assert.equal(readerView(edicao({language:'common'}),makeReader(null)).notice,'');
+  assert.equal(readerView(issue,makeReader({isGM:false,character:null},{gameRef:game,configRef:CONFIG})).notice,'Escrito em Dracônico — Você não entende.');
+});
+
+test('cartaz de procurado embaralha nome, motivo, local e recompensa',()=>{
+  const cartaz=normalizeEdition({id:'p',kind:'wanted',language:'elvish',wantedName:'Zé do Rio',wantedReason:'Roubo',wantedLastSeen:'Porto',wantedReward:'50 moedas',wantedPortrait:'img/z.png',playerBlocks:[{id:'a',title:'Fuga',body:'Fugiu'}]});
+  const out=scramblePublication(publicEdition(cartaz),'elvish');
+  assert.doesNotMatch(JSON.stringify(out),/Zé|Roubo|Porto|moedas|Fuga|Fugiu/);assert.equal(out.wantedPortrait,'img/z.png');
+});
+
+test('normalizeEdition e publicEdition guardam o idioma, com padrão e validação',()=>{
+  assert.equal(normalizeEdition({}).language,'common');
+  assert.equal(normalizeEdition({language:'Draconic'}).language,'draconic');
+  assert.equal(normalizeEdition({language:'dr aco<script>'}).language,'common');
+  assert.equal(normalizeEdition({language:'x'.repeat(40)}).language,'common');
+  assert.equal(sanitizeLanguageId(undefined),'common');
+  assert.equal(publicEdition(edicao()).language,'draconic');
+  assert.equal(publicEdition(edicao({kind:'bulletin'})).language,'draconic');
+});
+
+test('rótulo curto para cartões de venda',()=>{
+  const leitor=makeReader({isGM:true},{gameRef:game,configRef:CONFIG});
+  assert.equal(languageTag('draconic',leitor),'Em Dracônico');assert.equal(languageTag('common',leitor),'');assert.equal(languageTag(undefined,leitor),'');
+});
