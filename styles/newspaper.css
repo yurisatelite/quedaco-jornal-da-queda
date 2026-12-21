@@ -72,7 +72,7 @@
 .qd-app .qd-lead h3 { margin: 6px 0 12px; color: #665238; font: italic 16px/1.4 Georgia, serif; }
 .qd-app .qd-lead figure { margin: 12px 0 16px; border: 4px double #725d3e; background: #cbb991; }
 .qd-app .qd-lead img { display: block; width: 100%; height: 260px; object-fit: cover; filter: grayscale(.65) sepia(.3) contrast(1.1); }
-.qd-app .qd-lead figcaption { padding: 10px 14px; text-align: left; font-size: 15px; line-height: 1.5; background: #e4d7ba; }
+.qd-app .qd-lead figcaption { padding: 10px 14px; text-align: left; font-size: 15px; line-height: 1.5; color: #34271b; background: #e4d7ba; }
 .qd-app .qd-page-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 4px 0 18px; padding: 9px 2px; border-bottom: 3px double #806a4b; }
 .qd-app .qd-page-title strong { color: #433320; font-size: 18px; }
 .qd-app .qd-blocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -96,6 +96,8 @@
 .qd-app .qd-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 900px; min-width: 0; margin: auto; }
 .qd-app .qd-editor > section { min-width: 0; padding: 16px; background: #10232e; border: 1px solid #31586a; border-radius: 8px; }
 .qd-app .qd-editor h2 { margin: 0 0 12px; color: #9cebf8; font: 700 19px/1.3 Georgia, serif; }
+/* A manchete na prévia do editor fica igual à do jornal pronto. */
+.qd-app .qd-editor .qd-lead h2 { margin: 12px 0 6px; color: #34271b; font: 900 38px/1.12 Georgia, serif; }
 .qd-app .qd-editor :is(p, legend) { overflow-wrap: anywhere; }
 .qd-app .qd-editor-actions, .qd-app .qd-editor-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; min-width: 0; }
 .qd-app .qd-editor-actions { padding: 10px; background: #091923; border: 1px solid #31586a; border-radius: 8px; }
