@@ -23,7 +23,7 @@ test('versão pública tem o retrato escolhido mas não o Actor vinculado nem ba
 test('cartaz e Journal entregue exibem alvo escapado, retrato e recompensa',()=>{
   const html=wantedPortraitHTML(subject);assert.match(html,/portraits\/nalia.webp/);assert.match(html,/Nália &lt;Pedibarro&gt;/);assert.match(html,/50 Pilas/);assert.match(html,/Portão do Norte/);
   const journal=publicJournalHTML(subject);assert.match(journal,/portraits\/nalia.webp/);assert.match(journal,/Recompensa/);assert.doesNotMatch(journal,/Segredo da investigação/);
-  assert.match(wantedPortraitHTML({kind:'wanted',wantedName:'Nome sem ficha'}),/Nome sem ficha/);assert.match(wantedPortraitHTML({kind:'wanted'}),/Retrato a acrescentar/);
+  assert.match(wantedPortraitHTML({kind:'wanted',wantedName:'Nome sem ficha'}),/Nome sem ficha/);assert.doesNotMatch(wantedPortraitHTML({kind:'wanted'}),/Retrato a acrescentar/);
 });
 
 test('personagem de jogador pode ser procurado sem aparecer como vendedor',()=>{

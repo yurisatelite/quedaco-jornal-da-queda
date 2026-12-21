@@ -108,3 +108,12 @@ export const SAMPLE_EDITIONS=[EXAMPLE_EDITION,
   normalizeEdition({id:'folha-blurghta',title:'Folha de Blurgh’ta',number:'21',date:'Após a feira',region:'Reino de Blurgh’ta',place:'Maruma',availability:2,price:10,status:'available',pageCount:1,headline:'MERCADO DE MARUMA MUDA DE LUGAR',subtitle:'Comerciantes disputam a nova praça',summary:'As bancas foram remontadas perto das muralhas, e os preços mudaram com a distância.',blocks:[{id:'blurgh-news',page:1,section:'classifieds',title:'Comércio local',body:'Ferramentas, grãos e mapas de estrada estão disponíveis na praça velha até o fim do ciclo.',reliability:'confirmed'}]}),
   normalizeEdition({id:'verde-forah',title:'O Mensageiro Verde',number:'05',date:'Estação das folhas',region:'Protetorado de Forah',place:'Sarfo',availability:4,price:1,status:'available',pageCount:1,headline:'PATRULHAS ENCONTRAM UM BOSQUE INTACTO',subtitle:'Uma rota segura pode ter sido descoberta',summary:'Batedores descrevem uma passagem coberta por árvores antigas, longe das estradas conhecidas.',blocks:[{id:'forah-news',page:1,section:'omen',title:'Sinal entre as folhas',body:'Quem entrar deve deixar uma fita clara na primeira árvore e voltar antes da neblina.',reliability:'clue'}]})
 ];
+
+// ── O que não tem conteúdo não aparece ──
+const filled=value=>String(value??'').trim()!=='';
+/** Matéria com algo para mostrar. Para a Mestra, bastidores também contam. */
+export const hasBlockContent=(block,isGM=false)=>['title','body',...(isGM?['secretTruth','faction','consequence','hook','deadline']:[])].some(key=>filled(block?.[key]));
+/** Páginas a mostrar: a capa sempre; as outras só com matéria. */
+export function filledPages(issue,isGM=false){
+  return Array.from({length:issue?.pageCount??1},(_,index)=>index+1).filter(page=>page===1||(issue.blocks??[]).some(block=>block.page===page&&hasBlockContent(block,isGM)));
+}
