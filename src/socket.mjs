@@ -4,7 +4,7 @@ import {deliverPublication} from './journal.mjs';
 import {ownedCharacters,purchaseEdition} from './purchase.mjs';
 import {e} from './escape.mjs';
 import {civilianActors} from './creation.mjs';
-import {languageTag,readerView,stripLanguageMarkup} from './languages.mjs';
+import {languageTag,plainForReader,readerView} from './languages.mjs';
 import {currentReader} from './languages-runtime.mjs';
 
 const CHANNEL=`module.${MODULE_ID}`,pending=new Map(),queuedOffers=new Map(),showingOffers=new Set();
@@ -20,11 +20,11 @@ async function displayOffer(payload,gameRef=game){
   const issue=loadEditions(gameRef).find(item=>item.id===payload.editionId);
   if(!issue||!publicationAccess(issue,gameRef.user).buy)return;
   // O cartão mostra o idioma; quem não entende vê manchete e resumo na escrita dele. A compra continua liberada.
-  const reader=currentReader(gameRef),shown=readerView(issue,reader).issue,headline=stripLanguageMarkup(shown.headline||shown.title),language=languageTag(issue.language,reader);
+  const reader=currentReader(gameRef),shown=readerView(issue,reader).issue,headline=plainForReader(shown.headline||shown.title,reader.known),language=languageTag(issue.language,reader);
   const actors=ownedCharacters(gameRef);if(!actors.length){ui.notifications.warn(`O QUEDAÇO “${headline}” está à venda por ${formatCurrency(issue.price)}, mas você não controla uma personagem.`);return;}
   const Dialog=foundry.applications.api.DialogV2;
   const gold=issue.price>=10;
-  const content=`<div class="qd-sale-stage">${issue.vendorPortrait?`<img class="qd-sale-portrait" src="${e(issue.vendorPortrait)}" alt="${e(issue.vendor)}">`:'<i class="fa-solid fa-newspaper qd-sale-placeholder"></i>'}<p class="qd-sale-kicker">O JORNAL CHEGOU À CIDADE</p><h2>${e(issue.vendor||'Vendedor de jornais')}</h2><h3>${e(headline)}</h3>${language?`<p class="qd-sale-language">${e(language)}</p>`:''}<p>${e(stripLanguageMarkup(shown.summary))}</p><div class="qd-sale-price"><span class="qd-coin ${gold?'is-gold':'is-silver'}" aria-hidden="true">●</span><strong>${e(formatCurrency(issue.price))}</strong></div><label>Receber com<select name="actorId">${actors.map(actor=>`<option value="${e(actor.id)}">${e(actor.name)}</option>`).join('')}</select></label></div>`;
+  const content=`<div class="qd-sale-stage">${issue.vendorPortrait?`<img class="qd-sale-portrait" src="${e(issue.vendorPortrait)}" alt="${e(issue.vendor)}">`:'<i class="fa-solid fa-newspaper qd-sale-placeholder"></i>'}<p class="qd-sale-kicker">O JORNAL CHEGOU À CIDADE</p><h2>${e(issue.vendor||'Vendedor de jornais')}</h2><h3>${e(headline)}</h3>${language?`<p class="qd-sale-language">${e(language)}</p>`:''}<p>${e(plainForReader(shown.summary,reader.known))}</p><div class="qd-sale-price"><span class="qd-coin ${gold?'is-gold':'is-silver'}" aria-hidden="true">●</span><strong>${e(formatCurrency(issue.price))}</strong></div><label>Receber com<select name="actorId">${actors.map(actor=>`<option value="${e(actor.id)}">${e(actor.name)}</option>`).join('')}</select></label></div>`;
   const actorId=await Dialog.prompt({classes:['qd-sale-dialog'],modal:true,window:{title:'Um exemplar para a viagem?'},content,rejectClose:false,ok:{label:`Comprar exemplar · ${formatCurrency(issue.price)}`,callback:(_event,button)=>button.form.elements.actorId.value},cancel:{label:'Agora não'}});if(!actorId)return;
 
   try{const result=await requestPurchase(actorId,issue.id,gameRef);ui.notifications.info(`Jornal comprado. Saldo restante: ${formatCurrency(result.remaining)}.${result.calendar?.registered?' Registro adicionado ao Calendário.':''}`);if(result.calendar&&!result.calendar.registered)ui.notifications.warn(`Compra concluída; Calendário pendente: ${result.calendar.reason}`);}catch(error){ui.notifications.error(error.message);}

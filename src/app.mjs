@@ -10,7 +10,7 @@ import {renderWizard} from './editor.mjs';
 import {renderDocument} from './document-view.mjs';
 import {civilianActors,wantedActors,publicationTemplate,composePublication,defaultRegionImage} from './creation.mjs';
 import {calendarAPI,calendarDays,narrativeDate} from './calendar-bridge.mjs';
-import {languageNoticeHTML,languageTag,playerCharacters,readerView,renderLanguageText,stripLanguageMarkup,wrapSelection} from './languages.mjs';
+import {languageNoticeHTML,languageTag,plainForReader,playerCharacters,readerView,renderLanguageText,stripLanguageMarkup,wrapSelection} from './languages.mjs';
 import {actorReader,currentReader} from './languages-runtime.mjs';
 
 const option=(value,label,current)=>`<option value="${e(value)}" ${value===current?'selected':''}>${e(label)}</option>`;
@@ -31,7 +31,7 @@ export class NewspaperApp extends foundry.applications.api.ApplicationV2{
   selected(){const list=this.editions(),visible=visibleEditions(list,game.user.isGM,{observerIds:accessiblePublications().map(issue=>issue.id)});return visible.find(item=>item.id===this.selectedId)??visible[0]??null;}
   async _renderHTML(){
     const editions=visibleEditions(this.editions(),game.user.isGM,{observerIds:accessiblePublications().map(issue=>issue.id)}),selected=this.selected();if(selected&&!this.selectedId)this.selectedId=selected.id;
-    const reader=currentReader(),list=editions.map(issue=>{const shown=readerView(issue,reader).issue,writer=npcCatalog().find(actor=>actor.name===issue.writer)??(issue.writerPortrait?{img:issue.writerPortrait}:null);return `<button class="qd-issue-link ${issue.id===selected?.id?'is-active':''}" style="--qd-region:${e(regionColor(issue.region))}" data-action="select" data-id="${e(issue.id)}"><span class="qd-issue-heading">${writer?.img?`<img src="${e(writer.img)}" alt="">`:''}<span><small>${e(issue.region||'Sem região')} · ${e(STATUS_LABELS[issue.status])}</small><strong>${e(stripLanguageMarkup(shown.headline||shown.title))}</strong><span>${e(issue.number?`Edição ${issue.number}`:issue.date||'Sem data')}</span></span></span></button>`;}).join('');
+    const reader=currentReader(),list=editions.map(issue=>{const shown=readerView(issue,reader).issue,writer=npcCatalog().find(actor=>actor.name===issue.writer)??(issue.writerPortrait?{img:issue.writerPortrait}:null);return `<button class="qd-issue-link ${issue.id===selected?.id?'is-active':''}" style="--qd-region:${e(regionColor(issue.region))}" data-action="select" data-id="${e(issue.id)}"><span class="qd-issue-heading">${writer?.img?`<img src="${e(writer.img)}" alt="">`:''}<span><small>${e(issue.region||'Sem região')} · ${e(STATUS_LABELS[issue.status])}</small><strong>${e(plainForReader(shown.headline||shown.title,reader.known))}</strong><span>${e(issue.number?`Edição ${issue.number}`:issue.date||'Sem data')}</span></span></span></button>`;}).join('');
     return `<div class="qd-shell"><aside class="qd-index"><div class="qd-index-title"><i class="fa-solid fa-newspaper"></i><span><strong>Jornal da Queda</strong><small>A verdade chega amassada, mas chega.</small></span></div>${game.user.isGM?'<button class="qd-primary" data-action="new"><i class="fa-solid fa-plus"></i> Nova edição</button>':''}<div class="qd-issue-list">${list||'<p>Nenhuma edição disponível.</p>'}</div></aside><main class="qd-stage">${this.message?`<p class="qd-message">${e(this.message)}</p>`:''}${this.mode==='edit'&&game.user.isGM?this.renderEditor():this.renderEdition(selected)}</main></div>`;
   }
   _replaceHTML(result,content){content.innerHTML=result;}

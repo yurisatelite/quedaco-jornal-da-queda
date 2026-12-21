@@ -43,6 +43,8 @@ export function parseSegments(text){
 }
 export const usedLanguages=text=>[...new Set(parseSegments(text).filter(segment=>segment.type==='lang').map(segment=>segment.lang))];
 /** Remove a marcação e deixa só o texto legível. */
+/** Texto puro para um leitor: trechos que ele não entende saem na escrita do idioma. */
+export const plainForReader=(text,known)=>parseSegments(text).map(segment=>segment.type==='text'||understands(known,segment.lang)?segment.text:scrambleText(segment.text,segment.lang)).join('');
 export const stripLanguageMarkup=text=>parseSegments(text).map(segment=>segment.text).join('');
 
 /** Envolve a seleção de um campo de texto com a marcação do idioma (ignora Comum e ids inválidos). */
@@ -149,8 +151,9 @@ export const renderLanguageHTML=(html,options)=>renderSegments(html,{...options,
 
 const SCRAMBLED_FIELDS=['title','headline','subtitle','summary','playerSummary','wantedName','wantedReason','wantedLastSeen','wantedReward'];
 /** Cópia da publicação com todo o texto na escrita do idioma. Imagem, região, data e preço não mudam. */
-export function scramblePublication(issue,lang){
-  const scramble=value=>scrambleText(stripLanguageMarkup(value),lang),copy={...issue};
+export function scramblePublication(issue,lang,known=new Set([COMMON])){
+  // Trechos marcados em outro idioma continuam marcados: quem entende aquele idioma ainda lê o trecho; os outros já saem embaralhados.
+  const scramble=value=>parseSegments(value).map(segment=>segment.type==='text'?scrambleText(segment.text,lang):`[lang=${segment.lang}]${understands(known,segment.lang)?segment.text:scrambleText(segment.text,segment.lang)}[/lang]`).join(''),copy={...issue};
   for(const key of SCRAMBLED_FIELDS)if(typeof copy[key]==='string')copy[key]=scramble(copy[key]);
   for(const key of ['blocks','playerBlocks'])if(Array.isArray(issue[key]))copy[key]=issue[key].map(block=>({...block,title:scramble(block.title),body:scramble(block.body)}));
   return copy;
@@ -166,7 +169,7 @@ export function readerView(issue,reader=makeReader(null)){
   const lang=sanitizeLanguageId(issue?.language);
   if(lang===COMMON)return {issue,lang,understood:true,scrambled:false,notice:''};
   const understood=understands(reader.known,lang);
-  return {issue:understood?issue:scramblePublication(issue,lang),lang,understood,scrambled:!understood,notice:languageNotice({lang,understood,reader})};
+  return {issue:understood?issue:scramblePublication(issue,lang,reader.known),lang,understood,scrambled:!understood,notice:languageNotice({lang,understood,reader})};
 }
 export const languageNoticeHTML=view=>view.notice?`<p class="qd-lang-notice ${view.scrambled?'is-unknown':'is-known'}" role="note"><span class="qd-lang-notice-icon" aria-hidden="true">✦</span> ${e(view.notice)}</p>`:'';
 /** Rótulo curto para cartões: "Em Dracônico" (vazio em Comum). */
@@ -174,6 +177,7 @@ export const languageTag=(language,reader)=>{const lang=sanitizeLanguageId(langu
 
 // ── Journal entregue / comprado ────────────────────────────────────────────
 
+const MARKUP_SPLIT=/(\[lang=[a-z0-9_-]{1,32}\][\s\S]*?\[\/lang\])/i;
 const KEEP_SPAN=/(<span class="qd-keep">[\s\S]*?<\/span>)/;
 /**
  * Resolve o idioma de uma página de Journal para este leitor.
@@ -185,7 +189,8 @@ export function localizeJournalHTML(html,{language=COMMON,reader=makeReader(null
   const lang=sanitizeLanguageId(language),understood=understands(reader.known,lang);
   const source=String(html??'');
   if(!understood){
-    const body=source.split(KEEP_SPAN).map((piece,index)=>index%2?piece:scrambleHTMLText(stripLanguageMarkup(piece),lang)).join('');
+    const scrambled=source.split(KEEP_SPAN).map((piece,index)=>index%2?piece:piece.split(MARKUP_SPLIT).map((part,inner)=>inner%2?part:scrambleHTMLText(part,lang)).join('')).join('');
+    const body=renderLanguageHTML(scrambled,{known:reader.known,label:reader.label});
     return {html:body,notice:languageNoticeHTML(readerNotice(lang,false,reader)),scrambled:true};
   }
   return {html:renderLanguageHTML(source,{known:reader.known,label:reader.label}),notice:languageNoticeHTML(readerNotice(lang,true,reader)),scrambled:false};

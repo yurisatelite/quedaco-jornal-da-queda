@@ -103,7 +103,7 @@ test('publicação inteira embaralhada preserva imagem, região, data e preço',
   const view=readerView(edicao(),makeReader({isGM:false,character:actor('Agripino',[])},{gameRef:game,configRef:CONFIG}));
   assert.equal(view.scrambled,true);
   const json=JSON.stringify(view.issue);
-  for(const word of ['ponte','sobreviveu','Resumo','Evitem','Corram','Aviso','secreta','lang='])assert.ok(!json.includes(word),word);
+  for(const word of ['ponte','sobreviveu','Resumo','Evitem','Corram','Aviso','secreta'])assert.ok(!json.includes(word),word);
   assert.equal(view.issue.image,'modules/x/capa.png');assert.equal(view.issue.region,'Thur Thur');assert.equal(view.issue.place,'Alberich');assert.equal(view.issue.date,'Ciclo seco');assert.equal(view.issue.price,10);
   assert.equal(view.issue.blocks[0].section,'local');
   assert.match(view.notice,/Escrito em Dracônico — Agripino não entende/);
@@ -153,7 +153,7 @@ test('página de Journal: embaralha para quem não entende, preserva região e r
   const html=publicJournalHTML(edicao()),sem=makeReader({isGM:false,character:null},{gameRef:game,configRef:CONFIG});
   const out=localizeJournalHTML(html,{language:'draconic',reader:sem});
   assert.equal(out.scrambled,true);
-  for(const word of ['ponte','sobreviveu','Resumo','Evitem','Corram','lang='])assert.ok(!out.html.includes(word),word);
+  for(const word of ['ponte','sobreviveu','Resumo','Evitem','Corram','[lang='])assert.ok(!out.html.includes(word),word);
   assert.match(out.html,/Thur Thur/);assert.match(out.html,/<img src="modules\/x\/capa.png"/);assert.match(out.html,/O QUE SE SABE|NOTÍCIAS LOCAIS/);
   assert.match(out.notice,/Escrito em Dracônico — Você não entende/);
   const entende=makeReader({isGM:false,character:actor('Ana',['draconic','elvish'])},{gameRef:game,configRef:CONFIG});
@@ -228,4 +228,11 @@ test('editor: Redação tem o idioma da publicação e o botão de marcar; a pr�
   mestre.wizardStep=4;mestre.previewPlayers=false;assert.doesNotMatch(mestre.renderEditor(),/Ler como/);
   mestre.previewPlayers=true;const previa=mestre.renderEditor();
   assert.match(previa,/Ler como/);assert.match(previa,/value="ana"/);assert.doesNotMatch(previa,/Mercador/);assert.match(previa,/não entende/);
+});
+test('trecho em idioma conhecido continua legível dentro de publicação que o leitor não entende',()=>{
+  const leitor=makeReader({isGM:false,character:actor('Bia',['elvish'])},{gameRef:game,configRef:CONFIG});
+  const view=readerView(edicao(),leitor);
+  assert.equal(view.scrambled,true);assert.ok(JSON.stringify(view.issue).includes('Corram'));assert.ok(!JSON.stringify(view.issue).includes('ponte'));
+  const out=localizeJournalHTML(publicJournalHTML(edicao()),{language:'draconic',reader:leitor});
+  assert.match(out.html,/qd-lang-translation">Corram</);assert.ok(!out.html.includes('ponte'));assert.ok(!out.html.includes('[lang='));
 });
