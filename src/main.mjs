@@ -3,6 +3,7 @@ import {MODULE_ID} from './model.mjs';
 import {initializeStore,refreshPublicEditions,registerSettings} from './store.mjs';
 import {installSidebarButton} from './sidebar.mjs';
 import {registerPurchaseSocket,releasePublication} from './socket.mjs';
+import {changesReader,localizeJournalPage,refreshOpenJournalPages} from './languages-runtime.mjs';
 
 let newspaper;
 export function openNewspaper(){if(newspaper?.rendered){newspaper.bringToFront();return newspaper;}const app=new NewspaperApp();app.onClosed=()=>{if(newspaper===app)newspaper=null;};newspaper=app;app.render(true);return app;}
@@ -17,3 +18,8 @@ Hooks.on('quedaco:catalog-updated',()=>{if(newspaper?.rendered&&newspaper.mode!=
 
 // Document ownership is the source of truth, including revocations and reloads.
 for(const hook of ['createJournalEntry','updateJournalEntry','deleteJournalEntry'])Hooks.on(hook,()=>{if(newspaper?.rendered&&newspaper.mode!=='edit')newspaper.render(true);});
+
+// Idiomas: o Journal entregue é lido pelo personagem ativo. Trocou de personagem, troca o que se entende.
+Hooks.on('renderJournalEntryPageTextSheet',(application,element)=>localizeJournalPage(application,element));
+const refreshLanguageViews=()=>{refreshOpenJournalPages();if(newspaper?.rendered&&newspaper.mode!=='edit')newspaper.render(true);};
+for(const hook of ['updateUser','updateActor'])Hooks.on(hook,(document,changes)=>{if(changesReader(document,changes))refreshLanguageViews();});

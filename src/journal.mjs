@@ -5,8 +5,8 @@ import {wantedPortraitHTML} from './wanted.mjs';
 const FOLDER_NAME='QUEDAÇO — Jornais dos Jogadores';
 export function publicJournalHTML(edition){
   const issue=publicEdition(edition);if(!issue)throw Error('Cartões de encontro são exclusivos da pessoa Mestre.');
-  const blocks=issue.blocks.map(block=>`<section><h2>${e(SECTION_LABELS[block.section])}</h2>${block.title?`<h3>${e(block.title)}</h3>`:''}<p>${multiline(block.body)}</p></section>`).join('');
-  return `<article><h1>${e(issue.headline||issue.title)}</h1>${issue.subtitle?`<h2>${e(issue.subtitle)}</h2>`:''}${wantedPortraitHTML(issue)}${issue.image&&issue.kind!=='wanted'?`<p><img src="${e(issue.image)}" alt="" style="max-width:100%;height:auto"></p>`:''}<p><strong>${e(issue.region)}</strong>${issue.place?` · ${e(issue.place)}`:''}</p><p>${multiline(issue.summary)}</p><hr>${blocks}<hr><p><em>A verdade chega amassada, mas chega.</em></p></article>`;
+  const blocks=issue.blocks.map(block=>`<section><h2><span class="qd-keep">${e(SECTION_LABELS[block.section])}</span></h2>${block.title?`<h3>${e(block.title)}</h3>`:''}<p>${multiline(block.body)}</p></section>`).join('');
+  return `<article><h1>${e(issue.headline||issue.title)}</h1>${issue.subtitle?`<h2>${e(issue.subtitle)}</h2>`:''}${wantedPortraitHTML(issue)}${issue.image&&issue.kind!=='wanted'?`<p><img src="${e(issue.image)}" alt="" style="max-width:100%;height:auto"></p>`:''}<p><span class="qd-keep"><strong>${e(issue.region)}</strong>${issue.place?` · ${e(issue.place)}`:''}</span></p><p>${multiline(issue.summary)}</p><hr>${blocks}<hr><p><span class="qd-keep"><em>A verdade chega amassada, mas chega.</em></span></p></article>`;
 }
 
 export async function ensurePurchasedJournal(gameRef,edition,userIds=[]){
@@ -18,7 +18,7 @@ export async function ensurePurchasedJournal(gameRef,edition,userIds=[]){
   let journal=Array.from(gameRef.journal??[]).find(entry=>entry.getFlag?.(MODULE_ID,'editionId')===issue.id&&entry.getFlag?.(MODULE_ID,'delivery')!=='show'&&entry.getFlag?.(MODULE_ID,'delivery')!=='grant'),ownership={default:0};
   for(const id of userIds.filter(Boolean))ownership[id]=observer;
   if(!journal){
-    journal=await JournalEntry.create({name:`QUEDAÇO — ${issue.headline||issue.title}`,folder:folder.id,ownership,flags:{[MODULE_ID]:{editionId:issue.id,delivery:'purchase',publication:publicEdition(issue)}},pages:[{name:issue.title,type:'text',text:{content:publicJournalHTML(issue),format:1}}]});
+    journal=await JournalEntry.create({name:`QUEDAÇO — ${issue.headline||issue.title}`,folder:folder.id,ownership,flags:{[MODULE_ID]:{editionId:issue.id,delivery:'purchase',language:issue.language,publication:publicEdition(issue)}},pages:[{name:issue.title,type:'text',text:{content:publicJournalHTML(issue),format:1}}]});
   }else{
     // Preserve the snapshot already handed out. New buyers only add ownership.
     const changes={};for(const id of userIds.filter(Boolean))if((journal.ownership?.[id]??0)<observer)changes[`ownership.${id}`]=observer;
@@ -50,7 +50,7 @@ export async function deliverPublication(gameRef,edition,{userIds=[],actor=null}
   const folder=Array.from(gameRef.folders??[]).find(entry=>entry.type==='JournalEntry'&&entry.name===FOLDER_NAME)??await Folder.create({name:FOLDER_NAME,type:'JournalEntry'});
   const ownership={default:global?2:0};for(const id of recipients)ownership[id]=2;
   // Separate documents per audience: granting never widens a purchased Journal.
-  return JournalEntry.create({name:`QUEDAÇO — ${issue.title}`,folder:folder.id,ownership,flags:{[MODULE_ID]:{editionId:issue.id,delivery:issue.delivery,publication:publicEdition(issue)}},pages:[{name:issue.title,type:'text',text:{content:publicJournalHTML(issue),format:1}}]});
+  return JournalEntry.create({name:`QUEDAÇO — ${issue.title}`,folder:folder.id,ownership,flags:{[MODULE_ID]:{editionId:issue.id,delivery:issue.delivery,language:issue.language,publication:publicEdition(issue)}},pages:[{name:issue.title,type:'text',text:{content:publicJournalHTML(issue),format:1}}]});
 }
 
 export function purchasingUsers(gameRef,actor,requestingUserId){

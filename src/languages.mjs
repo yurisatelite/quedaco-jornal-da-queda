@@ -171,3 +171,26 @@ export function readerView(issue,reader=makeReader(null)){
 export const languageNoticeHTML=view=>view.notice?`<p class="qd-lang-notice ${view.scrambled?'is-unknown':'is-known'}" role="note"><span class="qd-lang-notice-icon" aria-hidden="true">✦</span> ${e(view.notice)}</p>`:'';
 /** Rótulo curto para cartões: "Em Dracônico" (vazio em Comum). */
 export const languageTag=(language,reader)=>{const lang=sanitizeLanguageId(language);return lang===COMMON?'':`Em ${reader?.label?.(lang)??lang}`;};
+
+// ── Journal entregue / comprado ────────────────────────────────────────────
+
+const KEEP_SPAN=/(<span class="qd-keep">[\s\S]*?<\/span>)/;
+/**
+ * Resolve o idioma de uma página de Journal para este leitor.
+ * Trechos [lang=id] viram linha dupla; se a publicação inteira está em um idioma que o leitor não entende,
+ * o texto é embaralhado, menos o que estiver em <span class="qd-keep"> (região, rótulos de seção).
+ * Devolve {html, notice}: o aviso vai no início da página.
+ */
+export function localizeJournalHTML(html,{language=COMMON,reader=makeReader(null)}={}){
+  const lang=sanitizeLanguageId(language),understood=understands(reader.known,lang);
+  const source=String(html??'');
+  if(!understood){
+    const body=source.split(KEEP_SPAN).map((piece,index)=>index%2?piece:scrambleHTMLText(stripLanguageMarkup(piece),lang)).join('');
+    return {html:body,notice:languageNoticeHTML(readerNotice(lang,false,reader)),scrambled:true};
+  }
+  return {html:renderLanguageHTML(source,{known:reader.known,label:reader.label}),notice:languageNoticeHTML(readerNotice(lang,true,reader)),scrambled:false};
+}
+function readerNotice(lang,understood,reader){
+  if(lang===COMMON)return {notice:'',scrambled:false};
+  return {notice:languageNotice({lang,understood,reader}),scrambled:!understood};
+}

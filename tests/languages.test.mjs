@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {COMMON,parseSegments,usedLanguages,stripLanguageMarkup,wrapSelection,knownLanguages,understands,languageLabel,languageRegistry,playerCharacters,makeReader,scrambleText,scrambleHTMLText,renderLanguageText,renderLanguageHTML,scramblePublication,readerView,languageNoticeHTML,languageTag,sanitizeLanguageId} from '../src/languages.mjs';
-import {normalizeEdition,publicEdition} from '../src/model.mjs';
+import {COMMON,localizeJournalHTML,parseSegments,usedLanguages,stripLanguageMarkup,wrapSelection,knownLanguages,understands,languageLabel,languageRegistry,playerCharacters,makeReader,scrambleText,scrambleHTMLText,renderLanguageText,renderLanguageHTML,scramblePublication,readerView,languageNoticeHTML,languageTag,sanitizeLanguageId} from '../src/languages.mjs';
+import {normalizeEdition,publicEdition,MODULE_ID} from '../src/model.mjs';
+import {publicJournalHTML,deliverPublication} from '../src/journal.mjs';
+import {changesReader} from '../src/languages-runtime.mjs';
 
 const actor=(name,languages,skills,extra={})=>({id:name.toLowerCase(),name,type:'character',hasPlayerOwner:true,system:{languages},flags:skills?{quedaco:{languageSkills:skills}}:{},...extra});
 const CONFIG={SKYFALL:{languages:{common:{id:'common',label:'Comum'},draconic:{id:'draconic',label:'Dracônico'},elvish:{id:'elvish',label:'Élfico'},vampy:{id:'vampy',label:'SKYFALL.Languages.vampy'}}}};
@@ -135,4 +137,38 @@ test('normalizeEdition e publicEdition guardam o idioma, com padrão e validaç�
 test('rótulo curto para cartões de venda',()=>{
   const leitor=makeReader({isGM:true},{gameRef:game,configRef:CONFIG});
   assert.equal(languageTag('draconic',leitor),'Em Dracônico');assert.equal(languageTag('common',leitor),'');assert.equal(languageTag(undefined,leitor),'');
+});
+
+test('Journal entregue guarda o texto verdadeiro com a marcação e o idioma no flag',async()=>{
+  const gm={id:'gm',isGM:true},jogador={id:'p1',isGM:false};
+  let criado;globalThis.JournalEntry={create:async source=>{criado=source;return source;}};
+  const issue=edicao({kind:'newspaper',delivery:'grant',visibility:{mode:'users',userIds:['p1']}});
+  await deliverPublication({user:gm,users:[gm,jogador],folders:[{id:'f',type:'JournalEntry',name:'QUEDAÇO — Jornais dos Jogadores'}]},issue,{userIds:['p1']});
+  assert.equal(criado.flags[MODULE_ID].language,'draconic');
+  const html=criado.pages[0].text.content;
+  assert.match(html,/A ponte caiu/);assert.match(html,/\[lang=elvish\]Corram\[\/lang\]/);assert.doesNotMatch(html,/segredo/);
+});
+
+test('página de Journal: embaralha para quem não entende, preserva região e resolve trechos',()=>{
+  const html=publicJournalHTML(edicao()),sem=makeReader({isGM:false,character:null},{gameRef:game,configRef:CONFIG});
+  const out=localizeJournalHTML(html,{language:'draconic',reader:sem});
+  assert.equal(out.scrambled,true);
+  for(const word of ['ponte','sobreviveu','Resumo','Evitem','Corram','lang='])assert.ok(!out.html.includes(word),word);
+  assert.match(out.html,/Thur Thur/);assert.match(out.html,/<img src="modules\/x\/capa.png"/);assert.match(out.html,/O QUE SE SABE|NOTÍCIAS LOCAIS/);
+  assert.match(out.notice,/Escrito em Dracônico — Você não entende/);
+  const entende=makeReader({isGM:false,character:actor('Ana',['draconic','elvish'])},{gameRef:game,configRef:CONFIG});
+  const lido=localizeJournalHTML(html,{language:'draconic',reader:entende});
+  assert.match(lido.html,/A ponte caiu/);assert.match(lido.html,/qd-lang-translation">Corram</);assert.match(lido.notice,/Escrito em Dracônico\./);
+  const comum=localizeJournalHTML(publicJournalHTML(edicao({language:'common'})),{language:'common',reader:sem});
+  assert.equal(comum.notice,'');assert.match(comum.html,/A ponte caiu/);assert.match(comum.html,/qd-lang-script/);assert.doesNotMatch(comum.html,/Corram/);
+});
+
+test('trocar de personagem ou de idiomas do personagem atualiza as janelas',()=>{
+  const gameRef={user:{id:'p1',character:{id:'a1'}}};
+  assert.equal(changesReader({documentName:'User',id:'p1'},{character:'a2'},gameRef),true);
+  assert.equal(changesReader({documentName:'User',id:'p2'},{character:'a2'},gameRef),false);
+  assert.equal(changesReader({documentName:'User',id:'p1'},{name:'x'},gameRef),false);
+  assert.equal(changesReader({documentName:'Actor',id:'a1'},{system:{languages:['draconic']}},gameRef),true);
+  assert.equal(changesReader({documentName:'Actor',id:'a1'},{flags:{quedaco:{languageSkills:{}}}},gameRef),true);
+  assert.equal(changesReader({documentName:'Actor',id:'a9'},{system:{languages:[]}},gameRef),false);
 });
