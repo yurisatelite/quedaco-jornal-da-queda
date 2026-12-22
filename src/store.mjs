@@ -34,6 +34,8 @@ export function loadEditions(gameRef=globalThis.game){
   for(const issue of accessiblePublications(gameRef))merged.set(issue.id,issue);
   return [...merged.values()];
 }
+// Índice vivo, sem as cópias já compradas: a banca não pode mostrar preço ou estoque antigo.
+export function storedEditions(){return cache;}
 export async function saveEditions(editions,gameRef=game){
   if(!gameRef.user?.isGM)throw Error('Somente a pessoa Mestre pode alterar as edições.');
   if(!privateStore)await initializeStore(gameRef);

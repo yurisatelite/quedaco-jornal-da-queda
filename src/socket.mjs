@@ -4,6 +4,7 @@ import {deliverPublication} from './journal.mjs';
 import {ownedCharacters,purchaseEdition} from './purchase.mjs';
 import {e} from './escape.mjs';
 import {civilianActors} from './creation.mjs';
+import {shelfEditions,canPutOnSale} from './shelf.mjs';
 import {languageTag,plainForReader,readerView} from './languages.mjs';
 import {currentReader} from './languages-runtime.mjs';
 
@@ -35,9 +36,11 @@ async function showOffer(payload,gameRef=game){
   queuedOffers.delete(payload.editionId);showingOffers.add(payload.editionId);
   try{await displayOffer(payload,gameRef);}catch(error){ui.notifications.error(error.message);}finally{showingOffers.delete(payload.editionId);}
 }
-export function registerPurchaseSocket(gameRef=game){
+export function registerPurchaseSocket(gameRef=game,{onShelf}={}){
   globalThis.Hooks?.on('updateSetting',setting=>{if(setting.key===`${MODULE_ID}.publicEditions`)for(const payload of [...queuedOffers.values()])void showOffer(payload,gameRef);});
   gameRef.socket.on(CHANNEL,async payload=>{
+    // A mensagem da banca não leva dados: cada tela lê o índice público.
+    if(payload.type==='shelf'){if(!gameRef.user.isGM)onShelf?.(payload.open===true);return;}
     if(payload.type==='offer'){await showOffer(payload,gameRef);return;}
     if(payload.type==='purchase-result'&&payload.userId===gameRef.user.id){const waiter=pending.get(payload.requestId);if(!waiter)return;pending.delete(payload.requestId);payload.ok?waiter.resolve(payload.result):waiter.reject(Error(payload.error));return;}
     if(payload.type!=='purchase'||primaryGM(gameRef)?.id!==gameRef.user.id)return;
@@ -53,6 +56,18 @@ export async function broadcastOffer(edition,gameRef=game){
   if(!seller)throw Error('Escolha um NPC vendedor na etapa Pessoas antes de apresentar.');
   await upsertEdition({...issue,vendor:seller.name,vendorId:seller.id,vendorPortrait:seller.img,visibility:{mode:'players',userIds:[]}},gameRef);
   gameRef.socket.emit(CHANNEL,{type:'offer',editionId:issue.id});ui.notifications.info('Oferta enviada às telas dos jogadores.');
+}
+
+export function broadcastShelf(open,gameRef=game){
+  if(!gameRef.user?.isGM)throw Error('Somente a pessoa Mestre pode mostrar a banca.');
+  if(open&&!shelfEditions(loadEditions(gameRef)).length)throw Error('Coloque ao menos um jornal à venda antes de mostrar a banca.');
+  gameRef.socket.emit(CHANNEL,{type:'shelf',open});
+}
+export async function setOnSale(id,onSale,gameRef=game){
+  if(!gameRef.user?.isGM)throw Error('Somente a pessoa Mestre pode alterar a venda.');
+  const issue=loadEditions(gameRef).find(item=>item.id===id);if(!issue)throw Error('Publicação não encontrada.');
+  if(onSale&&!canPutOnSale(issue))throw Error('Só jornais disponíveis e com exemplares podem ir à venda.');
+  return upsertEdition({...issue,delivery:onSale?'purchase':issue.delivery,visibility:{mode:onSale?'players':'gm',userIds:[]}},gameRef);
 }
 
 // GM-only commands; no player socket request can show or grant a document.

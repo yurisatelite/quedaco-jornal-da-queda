@@ -212,3 +212,34 @@
 .qd-app .qd-wanted-subject p { color: #493722; font: 16px/1.5 Georgia,serif; overflow-wrap: anywhere; }
 .qd-app .qd-wanted-subject .qd-wanted-reward { font-size: 22px; border-top: 1px solid #806844; padding-top: 12px; }
 .qd-app .qd-wanted-placeholder { padding: 30px 12px; border: 2px dashed #806844; color: #766041; font: italic 16px Georgia,serif; }
+
+/* Banca: visão geral da Mestra e comparação dos jornais à venda. */
+.qd-app .qd-shelf { display: flex; flex-direction: column; gap: 24px; min-width: 0; font-size: 14px; }
+.qd-app .qd-shelf :is(h2, h3, p, ul, dl, dd) { margin: 0; }
+.qd-app .qd-shelf ul { padding: 0; list-style: none; }
+.qd-app .qd-shelf-head { display: flex; flex-direction: column; gap: 8px; }
+.qd-app .qd-shelf-actions, .qd-app .qd-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.qd-app .qd-buyer { display: flex; flex-direction: column; gap: 8px; max-width: 280px; }
+.qd-app .qd-group { display: flex; flex-direction: column; gap: 8px; }
+.qd-app .qd-group > p { color: var(--qd-muted, #94b4bf); font-size: 12px; }
+.qd-app .qd-group ul { display: flex; flex-direction: column; gap: 8px; }
+.qd-app .qd-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; background: var(--qd-panel, #10212b); border: 1px solid var(--qd-line, #315567); border-radius: 8px; }
+.qd-app .qd-row.is-sale { border-color: var(--qd-accent, #44d7f2); }
+.qd-app .qd-row-text { display: grid; flex: 1 1 280px; gap: 4px; min-width: 0; }
+.qd-app .qd-row-text span { color: var(--qd-muted, #94b4bf); font-size: 12px; }
+.qd-app .qd-row-text em { font-size: 12px; font-style: normal; font-weight: 600; }
+.qd-app .qd-row.is-sale em { color: var(--qd-accent, #44d7f2); }
+.qd-app .qd-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 16px; }
+.qd-app .qd-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--qd-panel, #10212b); border: 1px solid var(--qd-line, #315567); border-top: 4px solid var(--qd-region); border-radius: 12px; }
+.qd-app .qd-card > img { width: 100%; height: 120px; object-fit: cover; border: 0; }
+.qd-app .qd-card-body { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 12px; }
+.qd-app .qd-card-body h3 { font-size: 16px; overflow-wrap: anywhere; }
+.qd-app .qd-card-where, .qd-app .qd-card dt { color: var(--qd-muted, #94b4bf); font-size: 12px; }
+.qd-app .qd-card dl { display: flex; flex-direction: column; margin-top: auto; }
+.qd-app .qd-card dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--qd-line, #315567); }
+.qd-app .qd-card dd { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.qd-app .qd-card-note { min-height: 20px; text-align: center; font-size: 12px; }
+.qd-app .qd-card-note.is-short { color: #ffb5a5; }
+.qd-app .qd-shell .qd-shelf button.qd-cta { min-height: 40px; color: #07131e; background: var(--qd-accent, #44d7f2); border-color: transparent; font-weight: 700; }
+.qd-app .qd-shell button:disabled { opacity: .45; cursor: default; }
+.qd-app .qd-shell .qd-situation { font-weight: 700; }
