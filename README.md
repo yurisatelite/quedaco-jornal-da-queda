@@ -36,3 +36,7 @@ O contrato reconhece 11 categorias e separa o estado editorial da audiência. Sa
 O índice global contém apenas publicações liberadas para todos. Concessões individuais usam Journals com permissão Observer, com cópias sanitizadas e sem divulgar destinatários no setting. A API acrescenta `releasePublication(id, options)` (somente GM) e as capabilities `publicationLibrary` e `grantPublication`. O editor por categoria e os novos layouts serão implementados nas Fases 3 e 4.
 
 Veja [o progresso e os testes](docs/PROGRESSO-PUBLICACOES.md) para o contrato, uso da API e verificações pendentes no Foundry.
+
+## Imagens mostradas (0.8.0)
+
+A API ganha a capability `showImage` e o método `showImage({src,title})` (somente GM): guarda a imagem na flag `images` do Arquivo da Mestra e abre o `ImagePopout` compartilhado na tela de todos. O QUEDAÇO principal (0.29.0) usa isso quando a Mestra solta uma foto no mapa e escolhe "Mostrar como imagem". A visão geral da Mestra lista as imagens com "Mostrar de novo" e "Tirar"; jogadores não veem a lista.

@@ -1,6 +1,7 @@
 import {EDITION_TEMPLATES,FEATURE_LABELS,FEATURE_SECTIONS,MODULE_ID,RELIABILITIES,RELIABILITY_LABELS,SECTION_LABELS,STATUSES,STATUS_LABELS,filledPages,formatCurrency,hasBlockContent,normalizeEdition,templateEdition,uid,visibleEditions} from './model.mjs';
 import {getGeography} from './geography.mjs';
-import {loadEditions,removeEdition,storedEditions,upsertEdition} from './store.mjs';
+import {loadEditions,loadImages,removeEdition,storedEditions,upsertEdition} from './store.mjs';
+import {forgetImage,renderImages,reshowImage} from './images.mjs';
 import {ownedCharacters} from './purchase.mjs';
 import {releasePublication,requestPurchase,broadcastShelf,setOnSale} from './socket.mjs';
 import {renderOverview,renderShelf,situation} from './shelf.mjs';
@@ -38,7 +39,7 @@ export class NewspaperApp extends foundry.applications.api.ApplicationV2{
   }
   renderStage(selected){
     if(this.mode==='edit'&&game.user.isGM)return this.renderEditor();
-    if(this.mode==='home'&&game.user.isGM)return renderOverview(this.editions());
+    if(this.mode==='home'&&game.user.isGM)return renderOverview(this.editions())+renderImages(loadImages());
     if(this.mode==='shelf')return renderShelf(game.user.isGM?this.editions():this.shelfSource(),{isGM:game.user.isGM,reader:currentReader(),actors:game.user.isGM?[]:ownedCharacters(),buyerId:this.buyerId,ownedIds:game.user.isGM?[]:accessiblePublications().map(issue=>issue.id),regionColor});
     return this.renderEdition(selected);
   }
@@ -134,6 +135,8 @@ export class NewspaperApp extends foundry.applications.api.ApplicationV2{
       else if(action==='delivery-choice'){this.draft=this.editionFromForm(this.element.querySelector('.qd-editor'));this.deliveryChoice=target.dataset.delivery;}
       else if(action==='calendar-shift'||action==='calendar-day'){this.draft=this.editionFromForm(this.element.querySelector('.qd-editor'));const api=calendarAPI();if(!api)throw Error('Ative o Calendário QUEDAÇO.');const date=this.calendarCursor??this.draft.calendarDate??api.getCurrentDate();if(action==='calendar-shift'){const time=api.dateToWorldTime({...date,day:1,hour:0,minute:0,second:0});this.calendarCursor=api.worldTimeToDate(time+Number(target.dataset.shift)*15*86400);}else{const chosen=calendarDays(game,date).find(item=>item.absoluteDay===Number(target.dataset.day));if(chosen){this.draft.calendarDate=chosen;this.draft.date=narrativeDate(chosen);this.draft.number=`Ciclo ${chosen.cycle} · ${chosen.cycleName}`;}}}
       else if(action==='wizard-release'){this.draft=this.editionFromForm(this.element.querySelector('.qd-editor'));const delivery=this.deliveryChoice??'private';const issue=normalizeEdition({...this.draft,status:delivery==='private'?this.draft.status:'available'});if(delivery==='purchase'&&!civilianActors().some(actor=>actor.id===issue.vendorId||actor.name===issue.vendor))throw Error('Escolha um vendedor na etapa Pessoas.');await upsertEdition(issue);await releasePublication(issue.id,{delivery,visibility:delivery==='private'?{mode:'gm',userIds:[]}:delivery==='grant'?{mode:'users',userIds:this.recipientIds??[]}:{mode:'players',userIds:[]}});this.selectedId=issue.id;this.mode='read';this.draft=null;this.flash('Publicação preparada e entrega solicitada.');}
+      else if(action==='show-image'){await reshowImage(id);this.flash('Imagem aberta na tela dos jogadores.');}
+      else if(action==='forget-image'){await forgetImage(id);this.flash('Imagem tirada do jornal.');}
       else if(action==='home'||action==='shelf'){this.mode=action;this.draft=null;}
       else if(action==='put-on-sale'||action==='take-off-sale'){await setOnSale(id,action==='put-on-sale');this.flash(action==='put-on-sale'?'Jornal colocado à venda.':'Jornal retirado da venda.');}
       else if(action==='show-shelf'||action==='close-shelf'){broadcastShelf(action==='show-shelf');this.flash(action==='show-shelf'?'Banca enviada a quem está conectado.':'Banca fechada nas telas dos jogadores.');}

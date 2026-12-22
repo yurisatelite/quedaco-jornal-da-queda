@@ -50,4 +50,15 @@ export async function upsertEdition(edition,gameRef=game){
   if(index<0)editions.unshift(value);else editions[index]=value;
   return saveEditions(editions,gameRef);
 }
+// Imagens mostradas ficam no mesmo Journal privado, numa flag à parte das edições.
+export function loadImages(gameRef=globalThis.game){
+  if(!gameRef?.user?.isGM||!privateStore)return [];
+  const value=privateStore.getFlag(MODULE_ID,'images');return Array.isArray(value)?value:[];
+}
+export async function saveImages(images,gameRef=game){
+  if(!gameRef.user?.isGM)throw Error('Somente a pessoa Mestre pode guardar imagens.');
+  if(!privateStore)await initializeStore(gameRef);
+  await privateStore.setFlag(MODULE_ID,'images',images);
+  return images;
+}
 export async function removeEdition(id,gameRef=game){return saveEditions(loadEditions(gameRef).filter(item=>item.id!==id),gameRef);}
